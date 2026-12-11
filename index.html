@@ -157,6 +157,23 @@ h2{font:700 clamp(26px,8vw,32px)/1.3 var(--serif);letter-spacing:.1em;color:var(
 .meta a{color:var(--ink);text-underline-offset:3px}
 .st{font-size:13px;color:var(--mute);padding-top:8px;white-space:nowrap}
 .gift.mine .st{color:var(--ink);font-weight:700}
+.gift.haslinks>label{cursor:default;grid-template-columns:1fr auto}
+.gift.haslinks>label>input,.gift.haslinks>label>.box{display:none}
+.lk{list-style:none;margin:-6px 0 14px;padding:0}
+.lk li{border-top:1px dashed var(--line)}
+.lk label{position:relative;display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:10px 0;cursor:pointer}
+.lk input{position:absolute;left:0;top:50%;transform:translateY(-50%);width:34px;height:38px;margin:0;opacity:0;cursor:inherit}
+.lk input:checked+.box{background:var(--lit)}
+.lk input:checked+.box::after{opacity:1}
+.lk input:focus-visible+.box{outline:3px solid var(--ink);outline-offset:3px}
+.lk input:disabled{cursor:default}
+.lk li.other .ln{color:var(--mute)}
+.lk li:not(.mine):not(.other) input:disabled+.box{opacity:.5}
+.lk .box{width:26px;height:30px}
+.lk .ln{font:600 16px/1.4 var(--serif);color:var(--ink);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.lk .ln a{font:400 13px var(--sans,inherit);color:var(--ink);text-underline-offset:3px}
+.lk .st{padding-top:0}
+.lk li.mine .st{color:var(--ink);font-weight:700}
 .empty{color:var(--mute);padding:20px 0}
 </style>
 <main>
@@ -254,6 +271,8 @@ footer{padding:28px 0 40px;text-align:center;font-size:14px;color:var(--mute)}
         <div><label class="f" for="add-price">가격대</label><input type="text" id="add-price" maxlength="20" placeholder="예: 2~3만원"></div>
         <div><label class="f" for="add-url">참고 링크</label><input type="text" id="add-url" placeholder="https://"></div>
       </div>
+      <label class="f" for="add-links">링크 여러 개 (선택, 한 줄에 하나: 이름 | https://주소)</label>
+      <textarea id="add-links" rows="3" placeholder="예) 쿠팡 | https://..."></textarea>
       <label class="mchk"><input type="checkbox" id="add-multi"> 여러 명이 챙길 수 있어요</label>
       <p style="margin:16px 0 0"><button type="submit" class="btn">추가</button></p>
     </form>
@@ -295,7 +314,7 @@ var TOKEN=lsGet('omt');if(TOKEN.length<16){TOKEN=randHex(24);lsSet('omt',TOKEN);
 S.myName=lsGet('omn');
 var ADMIN_KEY=(function(){var k='';try{k=new URLSearchParams(location.search).get('admin')||'';}catch(e){}if(k)lsSet('oma',k);return k||lsGet('oma');})();
 
-var PARAMS={api_state:['p_token','p_admin'],api_check:['p_gift','p_name','p_token'],api_uncheck:['p_gift','p_token','p_admin'],api_admin_check:['p_admin','p_gift','p_name'],api_save_event:['p_admin','p_ev'],api_save_gift:['p_admin','p_g'],api_add_gift:['p_admin','p_g'],api_delete_gift:['p_admin','p_id'],api_move_gift:['p_admin','p_id','p_dir'],api_admin_uncheck:['p_admin','p_gift','p_by']};
+var PARAMS={api_state:['p_token','p_admin'],api_check:['p_gift','p_name','p_token','p_link'],api_uncheck:['p_gift','p_token','p_admin','p_link'],api_admin_check:['p_admin','p_gift','p_name','p_link'],api_save_event:['p_admin','p_ev'],api_save_gift:['p_admin','p_g'],api_add_gift:['p_admin','p_g'],api_delete_gift:['p_admin','p_id'],api_move_gift:['p_admin','p_id','p_dir'],api_admin_uncheck:['p_admin','p_gift','p_by','p_link']};
 function rpc(fn){
   var args=Array.prototype.slice.call(arguments,1),names=PARAMS[fn],body={};
   names.forEach(function(n,i){body[n]=args[i]===undefined?null:args[i];});
@@ -353,6 +372,28 @@ function updateGiftEl(el,g){
   var meta=el.querySelector('.meta');meta.textContent='';
   if(g.price){var p=document.createElement('span');p.className='price';p.textContent=g.price;meta.append(p);}
   if(isHttps(g.url)){var a=document.createElement('a');a.href=g.url.trim();a.target='_blank';a.rel='noopener noreferrer';a.textContent='참고 링크 ↗';meta.append(a);}
+  var links=g.links||[];
+  var old=el.querySelector('.lk');if(old)old.remove();
+  el.classList.toggle('haslinks',links.length>0);
+  if(links.length){
+    var taken=links.filter(function(l){return l.taken;}).length;
+    el.classList.toggle('mine',!!g.mine);el.classList.remove('other');
+    el.querySelector('.st').textContent=taken>=links.length?'모두 채워졌어요':(taken+'/'+links.length+' 채워짐');
+    var ul=document.createElement('ul');ul.className='lk';
+    links.forEach(function(l,i){
+      var li=document.createElement('li'),busy=!!S.busy[g.id+'|'+l.id],mineL=!!l.mine,otherL=!!l.taken&&!mineL;
+      li.className=(mineL?'mine':'')+(otherL?' other':'');
+      var lab=document.createElement('label'),inp2=document.createElement('input');inp2.type='checkbox';inp2.checked=!!l.taken;inp2.disabled=otherL||busy;
+      var bx=document.createElement('span');bx.className='box';bx.setAttribute('aria-hidden','true');
+      var ln=document.createElement('span');ln.className='ln';ln.append(document.createTextNode(l.label||('링크 '+(i+1))));
+      if(isHttps(l.url)){var a=document.createElement('a');a.href=l.url.trim();a.target='_blank';a.rel='noopener noreferrer';a.textContent='보러 가기 ↗';a.addEventListener('click',function(ev){ev.stopPropagation();});ln.append(a);}
+      var st=document.createElement('span');st.className='st';st.textContent=busy?'잠시만요':(mineL?'내가 챙길게요':(otherL?'채워졌어요':''));
+      lab.append(inp2,bx,ln,st);li.append(lab);ul.append(li);
+      inp2.addEventListener('change',function(){toggle(g.id,inp2.checked,l.id);});
+    });
+    el.append(ul);
+    return;
+  }
   var mine=!!g.mine, multi=!!g.multi, other=!multi&&!!g.taken&&!mine;
   var inp=el.querySelector('input');
   inp.checked=multi?mine:!!g.taken;inp.disabled=other||!!S.busy[g.id];
@@ -393,24 +434,25 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#sheet'
 $('#rename').addEventListener('click',function(){askName();});
 
 /* ---------- 체크 ---------- */
-async function toggle(id,want){
-  if(S.busy[id])return;
+async function toggle(id,want,link){
+  var bk=link?id+'|'+link:id;
+  if(S.busy[bk])return;
   try{
     if(want){
       var name=S.myName||await askName();
       if(!name){renderGifts();return;}
-      S.busy[id]=1;renderGifts();
-      var r=await rpc('api_check',id,name,TOKEN);
+      S.busy[bk]=1;renderGifts();
+      var r=await rpc('api_check',id,name,TOKEN,link||null);
       if(!r.ok)toast(r.error==='taken'?'방금 다른 분이 먼저 체크했어요.':'체크하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
       if(r.state)apply(r.state);
     } else {
-      S.busy[id]=1;renderGifts();
-      var r2=await rpc('api_uncheck',id,TOKEN,ADMIN_KEY);
+      S.busy[bk]=1;renderGifts();
+      var r2=await rpc('api_uncheck',id,TOKEN,ADMIN_KEY,link||null);
       if(!r2.ok)toast('이 기기에서 체크한 선물만 풀 수 있어요.');
       if(r2.state)apply(r2.state);
     }
   }catch(e){toast('연결이 불안해요. 잠시 뒤 다시 눌러 주세요.');}
-  finally{delete S.busy[id];renderGifts();}
+  finally{delete S.busy[bk];renderGifts();}
 }
 
 /* ---------- 집주인: 체크 현황 ---------- */
@@ -427,15 +469,15 @@ function renderWho(){
     var h=document.createElement('h4');h.textContent=grp.name||'이름 없음';card.append(h);
     grp.items.forEach(function(x){
       var row=document.createElement('div');row.className='pi';
-      var sp=document.createElement('span');sp.textContent=names[x.giftId]||'';
+      var sp=document.createElement('span');sp.textContent=(names[x.giftId]||'')+(x.linkId?' · '+(x.linkLabel||'링크'):'');
       var d=new Date(x.at);if(!isNaN(d)){var sm=document.createElement('small');sm.textContent=(d.getMonth()+1)+'/'+d.getDate();sp.append(sm);}
-      var b=document.createElement('button');b.type='button';b.className='btn ghost sm';b.textContent='체크 풀기';b.dataset.gid=x.giftId;b.dataset.by=x.by;
+      var b=document.createElement('button');b.type='button';b.className='btn ghost sm';b.textContent='체크 풀기';b.dataset.gid=x.giftId;b.dataset.by=x.by;if(x.linkId)b.dataset.link=x.linkId;
       row.append(sp,b);card.append(row);
     });
     wrap.append(card);
   });
   var sel=$('#px-gift'),cur=sel.value;sel.textContent='';
-  S.gifts.filter(function(g){return !g.taken;}).forEach(function(g){var o=document.createElement('option');o.value=g.id;o.textContent=g.name;sel.append(o);});
+  S.gifts.forEach(function(g){var ls=g.links||[];if(ls.length){ls.forEach(function(l){if(l.taken)return;var o=document.createElement('option');o.value=g.id+'|'+l.id;o.textContent=g.name+' · '+(l.label||'링크');sel.append(o);});}else if(!g.taken){var o=document.createElement('option');o.value=g.id;o.textContent=g.name;sel.append(o);}});
   if(cur)sel.value=cur;
 }
 async function adminCall(fn){
@@ -448,11 +490,11 @@ async function adminCall(fn){
 $('#who').addEventListener('click',async function(e){
   var b=e.target.closest('button[data-gid]');if(!b)return;
   if(!b.dataset.arm){b.dataset.arm='1';b.textContent='한 번 더 누르면 풀려요';setTimeout(function(){if(b.isConnected){delete b.dataset.arm;b.textContent='체크 풀기';}},3000);return;}
-  try{var r=await adminCall('api_admin_uncheck',b.dataset.gid,b.dataset.by);toast('체크를 풀었어요.');}catch(err){toast('풀지 못했어요.');}
+  try{var r=await adminCall('api_admin_uncheck',b.dataset.gid,b.dataset.by,b.dataset.link||null);toast('체크를 풀었어요.');}catch(err){toast('풀지 못했어요.');}
 });
 $('#proxyForm').addEventListener('submit',async function(e){
-  e.preventDefault();var id=$('#px-gift').value,name=$('#px-name').value.trim();if(!id||!name)return;
-  try{var r=await adminCall('api_admin_check',id,name);if(r&&r.ok){$('#px-name').value='';toast('대신 체크했어요.');}else if(r&&r.error==='taken')toast('이미 체크된 선물이에요.');}catch(err){toast('처리하지 못했어요.');}
+  e.preventDefault();var pv=$('#px-gift').value.split('|'),id=pv[0],lk=pv[1]||null,name=$('#px-name').value.trim();if(!id||!name)return;
+  try{var r=await adminCall('api_admin_check',id,name,lk);if(r&&r.ok){$('#px-name').value='';toast('대신 체크했어요.');}else if(r&&r.error==='taken')toast('이미 체크된 선물이에요.');}catch(err){toast('처리하지 못했어요.');}
 });
 
 /* ---------- 집주인: 일정 저장 ---------- */
@@ -466,6 +508,15 @@ $('#evForm').addEventListener('submit',async function(e){
 });
 
 /* ---------- 집주인: 선물 관리 ---------- */
+function parseLinks(t){
+  var out=[];var lines=String(t||'').split('\n');
+  for(var i=0;i<lines.length;i++){
+    var ln=lines[i].trim();if(!ln)continue;
+    var k=ln.indexOf('|'),lab=k>=0?ln.slice(0,k).trim():'',u=(k>=0?ln.slice(k+1):ln).trim();
+    if(!isHttps(u))return null;out.push({label:lab,url:u});
+  }
+  return out;
+}
 var FIELDS=[['name','선물 이름','선물 이름'],['note','한 줄 설명','한 줄 설명'],['price','가격대','가격대'],['url','참고 링크','https://']];
 function makeAdminRow(id){
   var row=document.createElement('div');row.className='arow';row.dataset.id=id;
@@ -475,6 +526,8 @@ function makeAdminRow(id){
     (i<2?row:two).append(inp);
     if(i===1)row.append(two);
   });
+  var ll=document.createElement('label');ll.className='f';ll.textContent='링크 여러 개 (한 줄에 하나: 이름 | https://주소). 링크마다 한 명씩 고를 수 있어요.';
+  var lt=document.createElement('textarea');lt.dataset.f='links';lt.rows=3;lt.placeholder='예) 쿠팡 | https://...';row.append(ll,lt);
   var ml=document.createElement('label');ml.className='mchk';var mc=document.createElement('input');mc.type='checkbox';mc.dataset.f='multi';ml.append(mc,document.createTextNode(' 여러 명이 챙길 수 있어요'));row.append(ml);
   var btns=document.createElement('div');btns.className='btns';
   [['up','↑','btn ghost sm','위로'],['down','↓','btn ghost sm','아래로'],['save','저장','btn sm',''],['del','삭제','btn ghost sm','']].forEach(function(b){
@@ -493,6 +546,8 @@ function renderAdminGifts(){
       var inp=el.querySelector('[data-f="'+f[0]+'"]'),val=g[f[0]]||'';
       if(inp.dataset.orig===undefined||(inp.value===inp.dataset.orig&&document.activeElement!==inp)){inp.value=val;inp.dataset.orig=val;}
     });
+    var lt=el.querySelector('textarea[data-f="links"]'),lv=(g.links||[]).map(function(l){return (l.label||'')+' | '+l.url;}).join('\n');
+    if(lt.dataset.orig===undefined||(lt.value===lt.dataset.orig&&document.activeElement!==lt)){lt.value=lv;lt.dataset.orig=lv;}
     var mc=el.querySelector('input[data-f="multi"]');if(mc.dataset.orig===undefined||(String(mc.checked)===mc.dataset.orig&&document.activeElement!==mc)){mc.checked=!!g.multi;mc.dataset.orig=String(!!g.multi);}
     if(box.children[i]!==el)box.insertBefore(el,box.children[i]||null);
   });
@@ -505,10 +560,12 @@ $('#agifts').addEventListener('click',async function(e){
     if(a==='save'){
       var v={id:id};FIELDS.forEach(function(f){v[f[0]]=row.querySelector('[data-f="'+f[0]+'"]').value.trim();});
       v.multi=row.querySelector('input[data-f="multi"]').checked;
+      var pl=parseLinks(row.querySelector('textarea[data-f="links"]').value);if(pl===null){toast('링크는 https:// 로 시작해야 해요. (이름 | 주소)');return;}
+      v.links=pl;
       if(!v.name){toast('선물 이름을 적어 주세요.');return;}
       if(v.url&&!isHttps(v.url)){toast('참고 링크는 https:// 로 시작해야 해요.');return;}
       var r=await adminCall('api_save_gift',v);
-      if(r&&r.ok){FIELDS.forEach(function(f){row.querySelector('[data-f="'+f[0]+'"]').dataset.orig=v[f[0]];});row.querySelector('input[data-f="multi"]').dataset.orig=String(v.multi);toast('저장했어요.');}
+      if(r&&r.ok){FIELDS.forEach(function(f){row.querySelector('[data-f="'+f[0]+'"]').dataset.orig=v[f[0]];});row.querySelector('input[data-f="multi"]').dataset.orig=String(v.multi);row.querySelector('textarea[data-f="links"]').dataset.orig=row.querySelector('textarea[data-f="links"]').value;toast('저장했어요.');}
     } else if(a==='del'){
       if(!b.dataset.arm){b.dataset.arm='1';b.textContent='정말 삭제';setTimeout(function(){if(b.isConnected){delete b.dataset.arm;b.textContent='삭제';}},3000);return;}
       var r2=await adminCall('api_delete_gift',id);if(r2&&r2.ok)toast('삭제했어요.');
@@ -522,9 +579,10 @@ $('#addForm').addEventListener('submit',async function(e){
   var name=$('#add-name').value.trim(),url=$('#add-url').value.trim();
   if(!name)return;
   if(url&&!isHttps(url)){toast('참고 링크는 https:// 로 시작해야 해요.');return;}
+  var al=parseLinks($('#add-links').value);if(al===null){toast('링크는 https:// 로 시작해야 해요. (이름 | 주소)');return;}
   try{
-    var r=await adminCall('api_add_gift',{name:name,note:$('#add-note').value.trim(),price:$('#add-price').value.trim(),url:url,multi:$('#add-multi').checked});
-    if(r&&r.ok){['#add-name','#add-note','#add-price','#add-url'].forEach(function(k){$(k).value='';});$('#add-multi').checked=false;toast('선물을 추가했어요.');}
+    var r=await adminCall('api_add_gift',{name:name,note:$('#add-note').value.trim(),price:$('#add-price').value.trim(),url:url,multi:$('#add-multi').checked,links:al});
+    if(r&&r.ok){['#add-name','#add-note','#add-price','#add-url'].forEach(function(k){$(k).value='';});$('#add-multi').checked=false;$('#add-links').value='';toast('선물을 추가했어요.');}
   }catch(err){toast('추가하지 못했어요.');}
 });
 
