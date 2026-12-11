@@ -160,6 +160,17 @@ h2{font:700 clamp(26px,8vw,32px)/1.3 var(--serif);letter-spacing:.1em;color:var(
 .gift.haslinks>label{cursor:default;grid-template-columns:1fr auto}
 .gift.haslinks>label>input,.gift.haslinks>label>.box{display:none}
 .lbox[hidden]{display:none}
+.foods{padding-block:12px 40px}
+.fgrp{margin:18px 0 0}
+.fgrp h3{font:700 19px var(--serif);color:var(--ink);margin:0 0 8px}
+.chips{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.chips li{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1.5px solid var(--line);border-radius:99px;padding:4px 6px 4px 14px;font-size:15px}
+.chips li small{color:var(--mute);font-size:12px}
+.chips li button{border:0;background:none;color:var(--ink);font-size:16px;line-height:1;padding:6px 8px;cursor:pointer;border-radius:99px}
+.chips:empty::after{content:"아직 없어요";color:var(--mute);font-size:14px}
+.fform{display:flex;gap:8px}
+.fform input{flex:1;min-width:0;font:inherit;color:var(--text);background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+.fform input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 .lk{list-style:none;margin:-6px 0 14px;padding:0}
 .lk li{border-top:1px dashed var(--line)}
 .lk label{position:relative;display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:10px 0;cursor:pointer}
@@ -190,6 +201,21 @@ h2{font:700 clamp(26px,8vw,32px)/1.3 var(--serif);letter-spacing:.1em;color:var(
   <p class="hint" id="status" hidden role="status"></p>
   <ul id="gifts"></ul>
   <p class="empty" id="giftsEmpty" hidden></p>
+</section>
+<section class="wrap foods" aria-labelledby="h-foods">
+  <p class="kicker" aria-hidden="true">Menu</p>
+  <h2 id="h-foods">음식 이야기</h2>
+  <p class="sub">못 드시는 음식이나 먹고 싶은 음식을 적어 주세요. 적은 내용은 오신 분들께 모두 보여요.</p>
+  <div class="fgrp" data-kind="no">
+    <h3>못 먹는 음식</h3>
+    <ul class="chips" id="foods-no"></ul>
+    <form class="fform" data-kind="no"><input type="text" maxlength="40" aria-label="못 먹는 음식" placeholder="예) 오이, 갑각류"><button class="btn sm" type="submit">추가</button></form>
+  </div>
+  <div class="fgrp" data-kind="want">
+    <h3>먹고 싶은 음식</h3>
+    <ul class="chips" id="foods-want"></ul>
+    <form class="fform" data-kind="want"><input type="text" maxlength="40" aria-label="먹고 싶은 음식" placeholder="예) 치킨, 파스타"><button class="btn sm" type="submit">추가</button></form>
+  </div>
 </section>
 </main>
 
@@ -317,7 +343,7 @@ var TOKEN=lsGet('omt');if(TOKEN.length<16){TOKEN=randHex(24);lsSet('omt',TOKEN);
 S.myName=lsGet('omn');
 var ADMIN_KEY=(function(){var k='';try{k=new URLSearchParams(location.search).get('admin')||'';}catch(e){}if(k)lsSet('oma',k);return k||lsGet('oma');})();
 
-var PARAMS={api_state:['p_token','p_admin'],api_check:['p_gift','p_name','p_token','p_link'],api_uncheck:['p_gift','p_token','p_admin','p_link'],api_admin_check:['p_admin','p_gift','p_name','p_link'],api_save_event:['p_admin','p_ev'],api_save_gift:['p_admin','p_g'],api_add_gift:['p_admin','p_g'],api_delete_gift:['p_admin','p_id'],api_move_gift:['p_admin','p_id','p_dir'],api_admin_uncheck:['p_admin','p_gift','p_by','p_link']};
+var PARAMS={api_state:['p_token','p_admin'],api_check:['p_gift','p_name','p_token','p_link'],api_uncheck:['p_gift','p_token','p_admin','p_link'],api_admin_check:['p_admin','p_gift','p_name','p_link'],api_save_event:['p_admin','p_ev'],api_save_gift:['p_admin','p_g'],api_add_gift:['p_admin','p_g'],api_delete_gift:['p_admin','p_id'],api_move_gift:['p_admin','p_id','p_dir'],api_admin_uncheck:['p_admin','p_gift','p_by','p_link'],api_add_food:['p_kind','p_text','p_name','p_token'],api_del_food:['p_id','p_token','p_admin']};
 function rpc(fn){
   var args=Array.prototype.slice.call(arguments,1),names=PARAMS[fn],body={};
   names.forEach(function(n,i){body[n]=args[i]===undefined?null:args[i];});
@@ -457,6 +483,34 @@ async function toggle(id,want,link){
   }catch(e){toast('연결이 불안해요. 잠시 뒤 다시 눌러 주세요.');}
   finally{delete S.busy[bk];renderGifts();}
 }
+
+/* ---------- 음식 ---------- */
+function renderFoods(){
+  ['no','want'].forEach(function(k){
+    var ul=$('#foods-'+k);ul.textContent='';
+    (S.foods||[]).filter(function(f){return f.kind===k;}).forEach(function(f){
+      var li=document.createElement('li');li.append(document.createTextNode(f.text+' '));
+      var sm=document.createElement('small');sm.textContent=f.name;li.append(sm);
+      if(f.mine||S.isAdmin){var b=document.createElement('button');b.type='button';b.dataset.fid=f.id;b.setAttribute('aria-label',f.text+' 지우기');b.textContent='✕';li.append(b);}
+      ul.append(li);
+    });
+  });
+}
+document.querySelectorAll('.fform').forEach(function(form){
+  form.addEventListener('submit',async function(e){
+    e.preventDefault();var inp=form.querySelector('input'),v=inp.value.trim();if(!v)return;
+    try{
+      var name=S.myName||await askName();if(!name)return;
+      var r=await rpc('api_add_food',form.dataset.kind,v,name,TOKEN);
+      if(r.ok){inp.value='';}else toast(r.error==='limit'?'더 이상 적을 수 없어요.':'적지 못했어요. 잠시 뒤 다시 해 주세요.');
+      if(r.state)apply(r.state);
+    }catch(err){toast('연결이 불안해요. 잠시 뒤 다시 눌러 주세요.');}
+  });
+});
+document.querySelector('.foods').addEventListener('click',async function(e){
+  var b=e.target.closest('button[data-fid]');if(!b)return;
+  try{var r=await rpc('api_del_food',b.dataset.fid,TOKEN,ADMIN_KEY);if(r.state)apply(r.state);}catch(err){toast('지우지 못했어요.');}
+});
 
 /* ---------- 집주인: 체크 현황 ---------- */
 function renderWho(){
@@ -612,10 +666,10 @@ $('#adminChip').addEventListener('click',function(){$('#admin').scrollIntoView({
 /* ---------- 상태 반영과 새로고침 ---------- */
 function apply(st){
   if(!st)return;
-  S.event=st.event||{};S.gifts=st.gifts||[];S.isAdmin=!!st.isAdmin;S.who=st.who||[];S.loaded=true;
+  S.event=st.event||{};S.gifts=st.gifts||[];S.isAdmin=!!st.isAdmin;S.who=st.who||[];S.foods=st.foods||[];S.loaded=true;
   showStatus('');
   $('#admin').hidden=!S.isAdmin;$('#ownerNote').hidden=!S.isAdmin;$('#adminChip').hidden=!S.isAdmin;
-  renderEvent();renderGifts();
+  renderEvent();renderGifts();renderFoods();
   if(S.isAdmin){fillEventForm(false);renderAdminGifts();renderWho();}
 }
 function refresh(){
