@@ -163,7 +163,7 @@ h2{font:700 clamp(26px,8vw,32px)/1.3 var(--serif);letter-spacing:.1em;color:var(
 <section class="wrap gifts" aria-labelledby="h-gifts">
   <p class="kicker" aria-hidden="true">Gift list</p>
   <h2 id="h-gifts">선물 목록</h2>
-  <p class="sub">챙겨 오실 걸 하나 골라 체크해 주세요. 체크된 건 잠겨서 겹치지 않아요. 누가 체크했는지는 집주인만 볼 수 있어요.</p>
+  <p class="sub">챙겨 오실 걸 하나 골라 체크해 주세요. 체크된 건 잠겨서 겹치지 않아요("여러 명 가능"이라고 적힌 선물은 여럿이 함께 챙겨도 돼요). 누가 체크했는지는 집주인만 볼 수 있어요.</p>
   <div class="wins" id="wins" aria-hidden="true"></div>
   <p class="count" id="count" aria-live="polite"></p>
   <p class="me" id="me" hidden><span id="meName"></span><button type="button" id="rename">이름 바꾸기</button></p>
@@ -189,6 +189,8 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .btn.ghost{background:transparent;color:var(--ink)}
 .btn.sm{min-height:36px;padding:4px 14px;font-size:14px}
 .btn:focus-visible,.admin input:focus-visible,.admin textarea:focus-visible,.sheet input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.mchk{display:flex;align-items:center;gap:8px;margin:10px 0 0;font:600 14px var(--serif);color:var(--text)}
+.mchk input{width:20px;height:20px;accent-color:var(--ink)}
 .pcard{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
 .pcard h4{font:700 17px var(--serif);color:var(--ink);margin:0 0 6px}
 .pi{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px dashed var(--line)}
@@ -252,6 +254,7 @@ footer{padding:28px 0 40px;text-align:center;font-size:14px;color:var(--mute)}
         <div><label class="f" for="add-price">가격대</label><input type="text" id="add-price" maxlength="20" placeholder="예: 2~3만원"></div>
         <div><label class="f" for="add-url">참고 링크</label><input type="text" id="add-url" placeholder="https://"></div>
       </div>
+      <label class="mchk"><input type="checkbox" id="add-multi"> 여러 명이 챙길 수 있어요</label>
       <p style="margin:16px 0 0"><button type="submit" class="btn">추가</button></p>
     </form>
   </div>
@@ -292,7 +295,7 @@ var TOKEN=lsGet('omt');if(TOKEN.length<16){TOKEN=randHex(24);lsSet('omt',TOKEN);
 S.myName=lsGet('omn');
 var ADMIN_KEY=(function(){var k='';try{k=new URLSearchParams(location.search).get('admin')||'';}catch(e){}if(k)lsSet('oma',k);return k||lsGet('oma');})();
 
-var PARAMS={api_state:['p_token','p_admin'],api_check:['p_gift','p_name','p_token'],api_uncheck:['p_gift','p_token','p_admin'],api_admin_check:['p_admin','p_gift','p_name'],api_save_event:['p_admin','p_ev'],api_save_gift:['p_admin','p_g'],api_add_gift:['p_admin','p_g'],api_delete_gift:['p_admin','p_id'],api_move_gift:['p_admin','p_id','p_dir']};
+var PARAMS={api_state:['p_token','p_admin'],api_check:['p_gift','p_name','p_token'],api_uncheck:['p_gift','p_token','p_admin'],api_admin_check:['p_admin','p_gift','p_name'],api_save_event:['p_admin','p_ev'],api_save_gift:['p_admin','p_g'],api_add_gift:['p_admin','p_g'],api_delete_gift:['p_admin','p_id'],api_move_gift:['p_admin','p_id','p_dir'],api_admin_uncheck:['p_admin','p_gift','p_by']};
 function rpc(fn){
   var args=Array.prototype.slice.call(arguments,1),names=PARAMS[fn],body={};
   names.forEach(function(n,i){body[n]=args[i]===undefined?null:args[i];});
@@ -350,11 +353,12 @@ function updateGiftEl(el,g){
   var meta=el.querySelector('.meta');meta.textContent='';
   if(g.price){var p=document.createElement('span');p.className='price';p.textContent=g.price;meta.append(p);}
   if(isHttps(g.url)){var a=document.createElement('a');a.href=g.url.trim();a.target='_blank';a.rel='noopener noreferrer';a.textContent='참고 링크 ↗';meta.append(a);}
-  var mine=!!g.mine, other=!!g.taken&&!mine;
+  var mine=!!g.mine, multi=!!g.multi, other=!multi&&!!g.taken&&!mine;
   var inp=el.querySelector('input');
-  inp.checked=!!g.taken;inp.disabled=other||!!S.busy[g.id];
+  inp.checked=multi?mine:!!g.taken;inp.disabled=other||!!S.busy[g.id];
   el.classList.toggle('mine',mine);el.classList.toggle('other',other);
-  el.querySelector('.st').textContent=S.busy[g.id]?'잠시만요':(mine?'내가 챙길게요':(other?'채워졌어요':''));
+  var cnt=+g.count||0;
+  el.querySelector('.st').textContent=S.busy[g.id]?'잠시만요':(mine?(multi&&cnt>1?'내가 챙길게요 · 총 '+cnt+'명':'내가 챙길게요'):(other?'채워졌어요':(multi?(cnt?'여러 명 가능 · '+cnt+'명':'여러 명 가능'):'')));
 }
 function renderGifts(){
   var list=$('#gifts'),arr=S.gifts||[],ids={};
@@ -369,9 +373,9 @@ function renderGifts(){
   if(!S.loaded){ge.textContent='목록을 불러오고 있어요.';ge.hidden=false;}
   else if(arr.length===0){ge.textContent=S.isAdmin?'선물 목록이 비어 있어요. 아래 관리에서 추가해 주세요.':'선물 목록을 준비하고 있어요.';ge.hidden=false;}
   else ge.hidden=true;
-  var done=arr.filter(function(g){return g.taken;}).length;
+  var done=arr.filter(function(g){return g.taken||(g.multi&&g.count>0);}).length;
   var wins=$('#wins');wins.textContent='';
-  arr.forEach(function(g){var w=document.createElement('span');w.className='win'+(g.taken?' on':'');wins.append(w);});
+  arr.forEach(function(g){var w=document.createElement('span');w.className='win'+((g.taken||(g.multi&&g.count>0))?' on':'');wins.append(w);});
   $('#count').textContent=arr.length?(arr.length+'개 중 '+done+'개가 채워졌어요'):'';
   var me=$('#me');
   if(S.myName){$('#meName').textContent='체크할 때 쓰는 이름: '+S.myName+' · ';me.hidden=false;}else me.hidden=true;
@@ -425,7 +429,7 @@ function renderWho(){
       var row=document.createElement('div');row.className='pi';
       var sp=document.createElement('span');sp.textContent=names[x.giftId]||'';
       var d=new Date(x.at);if(!isNaN(d)){var sm=document.createElement('small');sm.textContent=(d.getMonth()+1)+'/'+d.getDate();sp.append(sm);}
-      var b=document.createElement('button');b.type='button';b.className='btn ghost sm';b.textContent='체크 풀기';b.dataset.gid=x.giftId;
+      var b=document.createElement('button');b.type='button';b.className='btn ghost sm';b.textContent='체크 풀기';b.dataset.gid=x.giftId;b.dataset.by=x.by;
       row.append(sp,b);card.append(row);
     });
     wrap.append(card);
@@ -444,7 +448,7 @@ async function adminCall(fn){
 $('#who').addEventListener('click',async function(e){
   var b=e.target.closest('button[data-gid]');if(!b)return;
   if(!b.dataset.arm){b.dataset.arm='1';b.textContent='한 번 더 누르면 풀려요';setTimeout(function(){if(b.isConnected){delete b.dataset.arm;b.textContent='체크 풀기';}},3000);return;}
-  try{var r=await rpc('api_uncheck',b.dataset.gid,TOKEN,ADMIN_KEY);if(r.state)apply(r.state);toast('체크를 풀었어요.');}catch(err){toast('풀지 못했어요.');}
+  try{var r=await adminCall('api_admin_uncheck',b.dataset.gid,b.dataset.by);toast('체크를 풀었어요.');}catch(err){toast('풀지 못했어요.');}
 });
 $('#proxyForm').addEventListener('submit',async function(e){
   e.preventDefault();var id=$('#px-gift').value,name=$('#px-name').value.trim();if(!id||!name)return;
@@ -471,6 +475,7 @@ function makeAdminRow(id){
     (i<2?row:two).append(inp);
     if(i===1)row.append(two);
   });
+  var ml=document.createElement('label');ml.className='mchk';var mc=document.createElement('input');mc.type='checkbox';mc.dataset.f='multi';ml.append(mc,document.createTextNode(' 여러 명이 챙길 수 있어요'));row.append(ml);
   var btns=document.createElement('div');btns.className='btns';
   [['up','↑','btn ghost sm','위로'],['down','↓','btn ghost sm','아래로'],['save','저장','btn sm',''],['del','삭제','btn ghost sm','']].forEach(function(b){
     var el=document.createElement('button');el.type='button';el.dataset.a=b[0];el.className=b[2];el.textContent=b[1];if(b[3])el.setAttribute('aria-label',b[3]);btns.append(el);
@@ -488,6 +493,7 @@ function renderAdminGifts(){
       var inp=el.querySelector('[data-f="'+f[0]+'"]'),val=g[f[0]]||'';
       if(inp.dataset.orig===undefined||(inp.value===inp.dataset.orig&&document.activeElement!==inp)){inp.value=val;inp.dataset.orig=val;}
     });
+    var mc=el.querySelector('input[data-f="multi"]');if(mc.dataset.orig===undefined||(String(mc.checked)===mc.dataset.orig&&document.activeElement!==mc)){mc.checked=!!g.multi;mc.dataset.orig=String(!!g.multi);}
     if(box.children[i]!==el)box.insertBefore(el,box.children[i]||null);
   });
   $('#agEmpty').hidden=arr.length>0;
@@ -498,10 +504,11 @@ $('#agifts').addEventListener('click',async function(e){
   try{
     if(a==='save'){
       var v={id:id};FIELDS.forEach(function(f){v[f[0]]=row.querySelector('[data-f="'+f[0]+'"]').value.trim();});
+      v.multi=row.querySelector('input[data-f="multi"]').checked;
       if(!v.name){toast('선물 이름을 적어 주세요.');return;}
       if(v.url&&!isHttps(v.url)){toast('참고 링크는 https:// 로 시작해야 해요.');return;}
       var r=await adminCall('api_save_gift',v);
-      if(r&&r.ok){FIELDS.forEach(function(f){row.querySelector('[data-f="'+f[0]+'"]').dataset.orig=v[f[0]];});toast('저장했어요.');}
+      if(r&&r.ok){FIELDS.forEach(function(f){row.querySelector('[data-f="'+f[0]+'"]').dataset.orig=v[f[0]];});row.querySelector('input[data-f="multi"]').dataset.orig=String(v.multi);toast('저장했어요.');}
     } else if(a==='del'){
       if(!b.dataset.arm){b.dataset.arm='1';b.textContent='정말 삭제';setTimeout(function(){if(b.isConnected){delete b.dataset.arm;b.textContent='삭제';}},3000);return;}
       var r2=await adminCall('api_delete_gift',id);if(r2&&r2.ok)toast('삭제했어요.');
@@ -516,8 +523,8 @@ $('#addForm').addEventListener('submit',async function(e){
   if(!name)return;
   if(url&&!isHttps(url)){toast('참고 링크는 https:// 로 시작해야 해요.');return;}
   try{
-    var r=await adminCall('api_add_gift',{name:name,note:$('#add-note').value.trim(),price:$('#add-price').value.trim(),url:url});
-    if(r&&r.ok){['#add-name','#add-note','#add-price','#add-url'].forEach(function(k){$(k).value='';});toast('선물을 추가했어요.');}
+    var r=await adminCall('api_add_gift',{name:name,note:$('#add-note').value.trim(),price:$('#add-price').value.trim(),url:url,multi:$('#add-multi').checked});
+    if(r&&r.ok){['#add-name','#add-note','#add-price','#add-url'].forEach(function(k){$(k).value='';});$('#add-multi').checked=false;toast('선물을 추가했어요.');}
   }catch(err){toast('추가하지 못했어요.');}
 });
 
