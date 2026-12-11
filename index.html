@@ -376,7 +376,7 @@ function lsSet(k,v){mem[k]=v;try{localStorage.setItem(k,v);}catch(e){}}
 function randHex(n){var a=new Uint8Array(n/2);(window.crypto||window.msCrypto).getRandomValues(a);return Array.prototype.map.call(a,function(b){return ('0'+b.toString(16)).slice(-2);}).join('');}
 var TOKEN=lsGet('omt');if(TOKEN.length<16){TOKEN=randHex(24);lsSet('omt',TOKEN);}
 S.myName=lsGet('omn');
-var ADMIN_KEY=(function(){var k='';try{k=new URLSearchParams(location.search).get('admin')||'';}catch(e){}if(k)lsSet('oma',k);return k||lsGet('oma');})();
+var ADMIN_KEY=(function(){var k='';try{k=new URLSearchParams(location.search).get('admin')||'';}catch(e){}try{localStorage.removeItem('oma');}catch(e){}return k;})();
 
 var PARAMS={api_state:['p_token','p_admin'],api_check:['p_gift','p_name','p_token','p_link'],api_uncheck:['p_gift','p_token','p_admin','p_link'],api_admin_check:['p_admin','p_gift','p_name','p_link'],api_save_event:['p_admin','p_ev'],api_save_gift:['p_admin','p_g'],api_add_gift:['p_admin','p_g'],api_delete_gift:['p_admin','p_id'],api_move_gift:['p_admin','p_id','p_dir'],api_admin_uncheck:['p_admin','p_gift','p_by','p_link'],api_rsvp:['p_name','p_count','p_token'],api_rsvp_cancel:['p_token'],api_admin_rsvp_del:['p_admin','p_by'],api_add_food:['p_kind','p_text','p_name','p_token'],api_del_food:['p_id','p_token','p_admin']};
 function rpc(fn){
