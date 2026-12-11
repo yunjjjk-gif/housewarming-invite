@@ -1,1 +1,2 @@
-# housewarming-invite
+# 집들이 초대장
+수원시 오목천동 집들이 초대장. 정적 페이지(index.html) + Supabase(체크 목록 저장).
