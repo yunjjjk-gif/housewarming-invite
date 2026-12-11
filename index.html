@@ -75,6 +75,9 @@ h1{margin:0;font-weight:400}
 .unset span{font-size:15px;color:var(--mute)}
 .dday{display:inline-block;margin-top:14px;background:var(--ink);color:var(--paper);font:600 14px/1.5 var(--cap);letter-spacing:.14em;padding:2px 14px;border-radius:99px}
 .where{margin-top:26px}
+.addr{margin:6px 0 0;font:600 15px/1.5 var(--serif);color:var(--text);user-select:all;-webkit-user-select:all;text-wrap:balance}
+.acts{display:flex;gap:6px 16px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.acts .link{background:none;border:0;padding:0;font:700 15px/1.6 var(--serif);cursor:pointer;color:var(--ink);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1.5px;white-space:nowrap}
 .pl{font:700 clamp(22px,6.8vw,28px)/1.35 var(--serif);letter-spacing:.08em;color:var(--ink)}
 .pnote{margin:6px 0 10px;font-size:15px;color:var(--mute)}
 .link{color:var(--ink);font-weight:700;font-size:15px;text-underline-offset:5px;text-decoration-thickness:1.5px}
@@ -107,8 +110,13 @@ h1{margin:0;font-weight:400}
 
     <div class="where">
       <div class="pl">수원시 오목천동</div>
+      <p class="addr" id="addrText">경기도 수원시 권선구 온정로 9번길 36</p>
       <p class="pnote" id="placeNote"></p>
-      <a class="link" href="https://map.naver.com/p/search/%EC%88%98%EC%9B%90%EC%8B%9C%20%EC%98%A4%EB%AA%A9%EC%B2%9C%EB%8F%99" target="_blank" rel="noopener noreferrer">지도에서 동네 보기</a>
+      <div class="acts">
+        <button type="button" class="link" id="copyAddr">주소 복사</button>
+        <a class="link" href="https://map.naver.com/p/search/%EA%B2%BD%EA%B8%B0%EB%8F%84%20%EC%88%98%EC%9B%90%EC%8B%9C%20%EA%B6%8C%EC%84%A0%EA%B5%AC%20%EC%98%A8%EC%A0%95%EB%A1%9C%209%EB%B2%88%EA%B8%B8%2036" target="_blank" rel="noopener noreferrer">네이버 지도</a>
+        <a class="link" href="https://map.kakao.com/link/search/%EA%B2%BD%EA%B8%B0%EB%8F%84%20%EC%88%98%EC%9B%90%EC%8B%9C%20%EA%B6%8C%EC%84%A0%EA%B5%AC%20%EC%98%A8%EC%A0%95%EB%A1%9C%209%EB%B2%88%EA%B8%B8%2036" target="_blank" rel="noopener noreferrer">카카오맵</a>
+      </div>
     </div>
   </div>
 </header>
@@ -511,6 +519,18 @@ $('#addForm').addEventListener('submit',async function(e){
     var r=await adminCall('api_add_gift',{name:name,note:$('#add-note').value.trim(),price:$('#add-price').value.trim(),url:url});
     if(r&&r.ok){['#add-name','#add-note','#add-price','#add-url'].forEach(function(k){$(k).value='';});toast('선물을 추가했어요.');}
   }catch(err){toast('추가하지 못했어요.');}
+});
+
+/* ---------- 주소 복사 ---------- */
+$('#copyAddr').addEventListener('click',function(){
+  var t=$('#addrText').textContent.trim();
+  function ok(){toast('주소를 복사했어요.');}
+  function fallback(){
+    var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';
+    document.body.append(ta);ta.select();var done=false;try{done=document.execCommand('copy');}catch(e){}ta.remove();
+    if(done)ok();else{var r=document.createRange();r.selectNodeContents($('#addrText'));var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);toast('주소를 길게 눌러 복사해 주세요.');}
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,fallback);}else fallback();
 });
 $('#adminChip').addEventListener('click',function(){$('#admin').scrollIntoView({behavior:'smooth'});});
 
