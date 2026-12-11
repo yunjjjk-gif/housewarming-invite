@@ -160,7 +160,7 @@ h2{font:700 clamp(26px,8vw,32px)/1.3 var(--serif);letter-spacing:.1em;color:var(
 .gift.haslinks>label{cursor:default;grid-template-columns:1fr auto}
 .gift.haslinks>label>input,.gift.haslinks>label>.box{display:none}
 .lbox[hidden]{display:none}
-.foods{padding-block:12px 40px}
+.foods{padding-block:36px 0}
 .fgrp{margin:18px 0 0}
 .fgrp h3{font:700 19px var(--serif);color:var(--ink);margin:0 0 8px}
 .chips{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
@@ -189,19 +189,6 @@ h2{font:700 clamp(26px,8vw,32px)/1.3 var(--serif);letter-spacing:.1em;color:var(
 .empty{color:var(--mute);padding:20px 0}
 </style>
 <main>
-<section class="wrap gifts" aria-labelledby="h-gifts">
-  <p class="kicker" aria-hidden="true">Gift list</p>
-  <h2 id="h-gifts">선물 목록</h2>
-  <p class="sub">챙겨 오실 걸 하나 골라 체크해 주세요. 체크된 건 잠겨서 겹치지 않아요("여러 명 가능"이라고 적힌 선물은 여럿이 함께 챙겨도 돼요). 누가 체크했는지는 집주인만 볼 수 있어요.</p>
-  <div class="wins" id="wins" aria-hidden="true"></div>
-  <p class="count" id="count" aria-live="polite"></p>
-  <p class="me" id="me" hidden><span id="meName"></span><button type="button" id="rename">이름 바꾸기</button></p>
-  <p class="onote" id="ownerNote" hidden>집주인에게만 보이는 안내예요. 처음 들어 있는 선물 10개는 예시예요. 아래 관리에서 바꾸거나 지워 주세요.</p>
-  <p class="hint" id="hint" hidden></p>
-  <p class="hint" id="status" hidden role="status"></p>
-  <ul id="gifts"></ul>
-  <p class="empty" id="giftsEmpty" hidden></p>
-</section>
 <section class="wrap foods" aria-labelledby="h-foods">
   <p class="kicker" aria-hidden="true">Menu</p>
   <h2 id="h-foods">음식 이야기</h2>
@@ -216,6 +203,19 @@ h2{font:700 clamp(26px,8vw,32px)/1.3 var(--serif);letter-spacing:.1em;color:var(
     <ul class="chips" id="foods-want"></ul>
     <form class="fform" data-kind="want"><input type="text" maxlength="40" aria-label="먹고 싶은 음식" placeholder="예) 치킨, 파스타"><button class="btn sm" type="submit">추가</button></form>
   </div>
+</section>
+<section class="wrap gifts" aria-labelledby="h-gifts">
+  <p class="kicker" aria-hidden="true">Gift list</p>
+  <h2 id="h-gifts">선물 목록</h2>
+  <p class="sub">챙겨 오실 걸 하나 골라 체크해 주세요. 체크된 건 잠겨서 겹치지 않아요("여러 명 가능"이라고 적힌 선물은 여럿이 함께 챙겨도 돼요). 누가 체크했는지는 집주인만 볼 수 있어요.</p>
+  <div class="wins" id="wins" aria-hidden="true"></div>
+  <p class="count" id="count" aria-live="polite"></p>
+  <p class="me" id="me" hidden><span id="meName"></span><button type="button" id="rename">이름 바꾸기</button></p>
+  <p class="onote" id="ownerNote" hidden>집주인에게만 보이는 안내예요. 처음 들어 있는 선물 10개는 예시예요. 아래 관리에서 바꾸거나 지워 주세요.</p>
+  <p class="hint" id="hint" hidden></p>
+  <p class="hint" id="status" hidden role="status"></p>
+  <ul id="gifts"></ul>
+  <p class="empty" id="giftsEmpty" hidden></p>
 </section>
 </main>
 
